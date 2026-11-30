@@ -138,6 +138,63 @@ function restaurarFoto(foto) {
 }
 
 /**
+ * Foto completa de la escena (átomos, enlaces, partículas y modelo) para el
+ * archivo de exportación. Solo lee: no cambia la escena ni el historial.
+ * @returns {{ atomos: Array, enlaces: Array, particulas: Array, modeloBohr: Object | null }}
+ */
+export function obtenerFotoParaArchivo() {
+    return obtenerFotoEscena();
+}
+
+/**
+ * Guarda la escena completa del editor libre (átomos, enlaces, partículas,
+ * modelo de Bohr e historial de deshacer y rehacer) y deja la escena vacía
+ * para el modo reto. Reutiliza obtenerFotoEscena y restaurarFoto: la foto es
+ * la misma que usa el deshacer. No genera entradas en el historial.
+ * @returns {{ foto: Object, historial: Array, pilaRehacer: Array }} Lo guardado.
+ */
+export function suspenderEscena() {
+    const guardado = {
+        foto: obtenerFotoEscena(),
+        historial: [...historial],
+        pilaRehacer: [...pilaRehacer],
+    };
+    restaurando = true;
+    try {
+        limpiarEscena({ confirmar: false });
+    } finally {
+        restaurando = false;
+    }
+    vaciarHistorial();
+    return guardado;
+}
+
+/**
+ * Devuelve la escena completa y el historial que guardó suspenderEscena().
+ * La interfaz, los contadores y la realidad aumentada se actualizan con los
+ * mismos eventos que el deshacer. No genera entradas en el historial.
+ * @param {{ foto: Object, historial: Array, pilaRehacer: Array }} guardado Lo guardado.
+ */
+export function restaurarEscena(guardado) {
+    restaurando = true;
+    try {
+        restaurarFoto(guardado.foto);
+    } finally {
+        restaurando = false;
+    }
+    historial.length = 0;
+    historial.push(...guardado.historial);
+    pilaRehacer.length = 0;
+    pilaRehacer.push(...guardado.pilaRehacer);
+}
+
+/** Borra el historial de deshacer y rehacer. */
+export function vaciarHistorial() {
+    historial.length = 0;
+    pilaRehacer.length = 0;
+}
+
+/**
  * Quita la foto que se guardó al empezar un arrastre, cuando al
  * final el átomo no se movió (o el movimiento se canceló).
  */
@@ -1305,7 +1362,7 @@ export async function verificarMolecula() {
 /* Modelo de Bohr: protones y neutrones en el núcleo, electrones
    en órbitas circulares. Las órbitas son un modelo sencillo para
    aprender, no la forma real de los átomos. */
-const MAX_PARTICULAS = 30;
+export const MAX_PARTICULAS = 30;
 /* Capacidad de cada nivel de energía: 2n² (nivel 1: 2, nivel 2: 8,
    nivel 3: 18). El helio ya completa el primer nivel con 2; el
    neón llega a 8 en el segundo; el tercero solo se ocupa
